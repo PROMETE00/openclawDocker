@@ -1,9 +1,17 @@
 services:
   openclaw-gateway:
     image: ${OPENCLAW_IMAGE:-openclaw:local}
+    build:
+      context: .
+      args:
+        OPENCLAW_INSTALL_DOCKER_CLI: "1"
+    # Run as root to have total control inside /home/prome
+    user: "0:0"
     environment:
-      HOME: /home/node
+      HOME: /home/prome
       TERM: xterm-256color
+      # Access Docker socket for sandboxing
+      DOCKER_HOST: unix://${OPENCLAW_DOCKER_SOCKET:-/var/run/docker.sock}
       OPENCLAW_GATEWAY_TOKEN: ${OPENCLAW_GATEWAY_TOKEN:-}
       OPENCLAW_ALLOW_INSECURE_PRIVATE_WS: ${OPENCLAW_ALLOW_INSECURE_PRIVATE_WS:-}
       CLAUDE_AI_SESSION_KEY: ${CLAUDE_AI_SESSION_KEY:-}
@@ -11,16 +19,10 @@ services:
       CLAUDE_WEB_COOKIE: ${CLAUDE_WEB_COOKIE:-}
       TZ: ${OPENCLAW_TZ:-UTC}
     volumes:
-      - ${OPENCLAW_CONFIG_DIR}:/home/node/.openclaw
-      - ${OPENCLAW_WORKSPACE_DIR}:/home/node/.openclaw/workspace
-      ## Uncomment the lines below to enable sandbox isolation
-      ## (agents.defaults.sandbox). Requires Docker CLI in the image
-      ## (build with --build-arg OPENCLAW_INSTALL_DOCKER_CLI=1) or use
-      ## scripts/docker/setup.sh with OPENCLAW_SANDBOX=1 for automated setup.
-      ## Set DOCKER_GID to the host's docker group GID (run: stat -c '%g' /var/run/docker.sock).
-      # - /var/run/docker.sock:/var/run/docker.sock
-    # group_add:
-    #   - "${DOCKER_GID:-999}"
+      # Mount /home/prome from host to /home/prome in container
+      # This makes /home/prome the root of its "world"
+      - /home/prome:/home/prome:rw
+      - ${OPENCLAW_DOCKER_SOCKET:-/var/run/docker.sock}:${OPENCLAW_DOCKER_SOCKET:-/var/run/docker.sock}
     ports:
       - "${OPENCLAW_GATEWAY_PORT:-18789}:18789"
       - "${OPENCLAW_BRIDGE_PORT:-18790}:18790"
@@ -51,6 +53,7 @@ services:
 
   openclaw-cli:
     image: ${OPENCLAW_IMAGE:-openclaw:local}
+    user: "0:0"
     network_mode: "service:openclaw-gateway"
     cap_drop:
       - NET_RAW
@@ -58,7 +61,7 @@ services:
     security_opt:
       - no-new-privileges:true
     environment:
-      HOME: /home/node
+      HOME: /home/prome
       TERM: xterm-256color
       OPENCLAW_GATEWAY_TOKEN: ${OPENCLAW_GATEWAY_TOKEN:-}
       OPENCLAW_ALLOW_INSECURE_PRIVATE_WS: ${OPENCLAW_ALLOW_INSECURE_PRIVATE_WS:-}
@@ -68,8 +71,7 @@ services:
       CLAUDE_WEB_COOKIE: ${CLAUDE_WEB_COOKIE:-}
       TZ: ${OPENCLAW_TZ:-UTC}
     volumes:
-      - ${OPENCLAW_CONFIG_DIR}:/home/node/.openclaw
-      - ${OPENCLAW_WORKSPACE_DIR}:/home/node/.openclaw/workspace
+      - /home/prome:/home/prome:rw
     stdin_open: true
     tty: true
     init: true
