@@ -137,3 +137,14 @@ docs/superpowers
 
 # Deprecated changelog fragment workflow
 changelog/fragments/
+
+# Local and sensitive files (Added for cleanup)
+.env.bak.*
+*.podman.env
+fly.private.toml
+.openclaw/
+.vscode/
+.pi/
+/tmp/
+/log/
+docs.acp.md
